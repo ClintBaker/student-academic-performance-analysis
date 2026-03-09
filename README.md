@@ -8,8 +8,11 @@ This project analyzes how study time, sleep duration, test preparation, and inte
 
 ## View Full Report
 
-- [Open the HTML report](student-academic-performance-analysis.html)
 - [Open the PDF report](student-academic-performance-analysis.pdf)
+
+## Video Overview
+
+- [Watch the project overview on YouTube](https://youtu.be/LFD-l6VyNJw)
 
 ## Preview
 
