@@ -1,0 +1,10 @@
+# R / RStudio
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+

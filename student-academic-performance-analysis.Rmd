@@ -1,0 +1,168 @@
+---
+title: "Student Academic Performance Analysis"
+author: "Clinton Baker"
+date: "2026-02-14"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+```
+
+## Academic Performance Analysis
+Academic performance is influenced by a combination of academic, behavioral, and demographic variables.  Understanding
+which of these variables are most strongly associated with student success can give insight to how to improve outcomes.
+
+In this project, I analyze a dataset of student academic performance to explore how study habits, attendance, and demographic variables relate to student success.  The main research question for this project is: Which factors are most strongly associated with student academic performance?
+
+## Data Source
+The dataset used in this analysis was obtained from Kaggle.
+
+User: Bchbchbchl (Honk Honk Plack). (2026). *Students Academic Performance – January 2026*. Kaggle.  
+https://www.kaggle.com/datasets/bchbchbchl/students-academic-performance-january-2026
+
+## Data Wrangling, Cleaning, and Verification (ETL)
+```{r}
+students = read_csv("student_academic_performance.csv")
+
+glimpse(students)
+```
+The dataset contains 7000 observations and 13 variables.  Before analysis, I verified the structure of the data and checked for missing values or errors.  Several of the variables contain missing values.
+
+Since GPA is not directly provided, academic performance is measured using math, reading, and writing scores.  Observations with missing test scores will be removed because these values are essential to our core question.  Numeric variables will be verified to be within valid ranges.  Logical variables like test preparation and internet access will be converted to factors for analysis, and I will remove observations that have NA for interent access.
+
+Study time per week and daily sleep duration also contain missing values, however, because of the secondary role that they play in analysis, I am choosing to leave those records in the dataset and work around them when it comes time for analysis.
+
+```{r}
+# check missing values
+colSums(is.na(students))
+
+# verify ranges
+summary(students$`Math Score`)
+summary(students$`Reading Score`)
+summary(students$`Writing Score`)
+
+# remove rows with na
+
+students_clean <- students %>%
+  filter(
+    !is.na(`Math Score`),
+    !is.na(`Reading Score`),
+    !is.na(`Writing Score`)
+  )
+
+# remove invalid scores
+students_clean <- students_clean %>%
+  filter(
+    `Math Score` >= 0 & `Math Score` <= 100,
+    `Reading Score` >= 0 & `Reading Score` <= 100,
+    `Writing Score` >= 0 & `Writing Score` <= 100
+  )
+
+# convert TRUE FALSE to factors for plotting / data analysis
+students_clean <- students_clean %>%
+  mutate(
+    `Test Preparation` = as.factor(`Test Preparation`),
+    `Internet Access` = as.factor(`Internet Access`)
+  )
+
+# remove na values in internet access
+students_clean <- students_clean %>%
+  filter(!is.na(`Internet Access`))
+
+glimpse(students_clean)
+
+
+```
+
+## Exploratory Data Analysis
+```{r}
+students_clean %>%
+  summarize(
+    mean_math = mean(`Math Score`),
+    mean_reading = mean(`Reading Score`),
+    mean_writing = mean(`Writing Score`)
+  )
+
+students_clean %>%
+  select(`Math Score`, `Reading Score`, `Writing Score`) %>%
+  summary()
+```
+The average math, reading, and writing scores are similar, with reading scores being the highest, and math scores being the lowest.  The distributions of the three scores shows moderate variability, which indicates student performance varies significantly across the dataset.
+
+```{r}
+students_clean <- students_clean %>%
+  mutate(
+    Avg_Score = (`Math Score` + `Reading Score` + `Writing Score`) / 3
+  )
+
+```
+To simplify the analysis, an average test scores was created by taking the mean of math, reading, and writing scores.  This provides a single academic performance metric.
+
+
+
+```{r}
+ggplot(
+  students_clean %>% filter(!is.na(`Daily Sleep Duration`)),
+  aes(x = `Daily Sleep Duration`, y = Avg_Score)
+) +
+  geom_jitter(alpha = 0.15, width = 0.1) +
+  geom_smooth(method = "lm") +
+  labs(title = "Average Score vs Daily Sleep Duration")
+
+```
+In this visual we filter out any NA values for Daily Sleep Duration, and then visualize Average Score vs Daily Sleep Duration.  There is a positive relationship observed between daily sleep duration and average academic score.  Students who report more sleep tend to have slightly higher scores, although the relationship is not too strong.
+
+```{r}
+ggplot(students_clean, aes(x = `Test Preparation`, y = Avg_Score)) +
+  geom_boxplot(width = 0.1) +
+  labs(title = "Average Score by Test Preparation")
+
+```
+```{r}
+ggplot(students_clean, aes(x = `Test Preparation`)) +
+  geom_bar() +
+  labs(title = "Number of Students by Test Preparation Status")
+
+```
+More students did not complete test preparation than those who did.  This context helps explain the differences in academic performance between students who did and did not complete the preparation.
+Students who completed test preparation tend to have higher average scores compared to students who did not.  The distribution of scores for students with test preparation is shifted up, which suggests test preparation is associated with better scores.
+
+
+```{r}
+ggplot(students_clean, aes(x = `Internet Access`, y = Avg_Score)) +
+  geom_boxplot() +
+  labs(title = "Average Score by Internet Access")
+```
+There are not many data points for students without internet access.  The distributions of average scores appear similar regardless of internet access.  While students with internet access have slightly higher scores on the top-end, the medians are comparable.  The group of students without internet access is much smaller, which limits how confidently differences between the two groups can be interpreted.
+
+
+
+```{r}
+ggplot(students_clean, aes(x = Avg_Score)) +
+  geom_histogram(bins = 30) +
+  labs(title = "Distribution of Average Academic Scores")
+
+```
+The distribution of average scores shows a bell curve, with most students scoring between about 60 and 80.  There are few students with very low or very high average scores.
+
+## Modeling Academic Performance with Linear Regression
+```{r}
+model <- lm(Avg_Score ~ `Study Time per Week` + `Daily Sleep Duration` +
+              `Test Preparation` + `Internet Access`,
+            data = students_clean)
+
+summary(model)
+
+```
+
+With this linear regression model we can estimate how study time, sleep duration, test preparation, and internet access are associated with academic success.  None of the predictors were statistically significant (at 0.05 level).  The model indicates that these variables aren't enough to predict academic success from this dataset.  This suggests that despite some trends in the EDA, student performance is likely influenced by other factors not captured in this dataset.
+
+## Conclusion
+
+In this project we examined how study habits, sleep duration, test preparation, and internet access are associated with student academic performances using math, reading, and writing scores.  Exploratory analysis showed that students who completed test preparation tended to have higher average scores, and that increased sleep duration and study time were weekly associated with improved performance.  Internet access did not show a strong difference in average scores, however, the amount of observations of students without internet access limited the confidence in the findings from that variable.
+
+When all of these factors were evaluated together using a linear regression model, none of the variables were statistically significant predictors of academic performance.  This indicates that while small trends appear in the exploratory analysis, these variables alone do not explain much of the variation in outcomes.  The results suggest that academic success is influenced by factors beyond this dataset, and that additional variables are needed to successfully model academic performance.
